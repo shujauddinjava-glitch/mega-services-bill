@@ -280,7 +280,7 @@ export default function Home() {
     const phonePrefix =
       cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
 
-    const baseUrl = "https://whatsapp.com";
+    const baseUrl = "https://api.whatsapp.com/send";
     const whatsappUrl = phonePrefix
       ? `${baseUrl}?phone=${phonePrefix}&text=${encodeURIComponent(message)}`
       : `${baseUrl}?text=${encodeURIComponent(message)}`;
