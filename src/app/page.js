@@ -387,7 +387,14 @@ export default function Home() {
     }\n\n*Books:*\n${itemLines}\n\n*Grand Total: ₹${grandTotal.toFixed(2)}*`;
 
         
-    const whatsappUrl = `https://whatsapp.com{encodeURIComponent(message)}`;
+    // const whatsappUrl = `https://whatsapp.com{encodeURIComponent(message)}`;
+    // const whatsappUrl = `https://whatsapp.com{encodeURIComponent(message)}`;
+    //     const baseUrl = "https://whatsapp.com";
+    // const whatsappUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
+
+    const baseUrl = "https://whatsapp.com";
+    const whatsappUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
+
 
     window.open(whatsappUrl, "_blank");
   };
