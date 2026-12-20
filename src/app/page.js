@@ -2,9 +2,6 @@
 
 import { useState, useEffect, useRef } from "react";
 
-export default function Home() {
-  const billRef = useRef(null);
-
 const createEmptyRow = (id) => ({
   id,
   bookName: "",
@@ -14,6 +11,7 @@ const createEmptyRow = (id) => ({
 });
 
 export default function Home() {
+  const billRef = useRef(null);
   // Row 2 States
   const [customerName, setCustomerName] = useState("");
   const [customerAddress, setCustomerAddress] = useState("");
