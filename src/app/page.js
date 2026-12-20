@@ -12,6 +12,7 @@ const createEmptyRow = (id) => ({
 
 export default function Home() {
   const billRef = useRef(null);
+
   // Row 2 States
   const [customerName, setCustomerName] = useState("");
   const [customerAddress, setCustomerAddress] = useState("");
@@ -31,11 +32,16 @@ export default function Home() {
   const [activeDropdownRow, setActiveDropdownRow] = useState(null);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
 
+  // Bill History States
+  const [billHistory, setBillHistory] = useState([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [historyFilter, setHistoryFilter] = useState("ALL");
+
   // Refs for Arrow & Enter Key Navigation
   const metaRefs = useRef([]);
   const inputRefs = useRef({});
 
-  // Auto-set today's date & load saved book names on page load
+  // Auto-set today's date & load saved book names + history on page load
   useEffect(() => {
     const today = new Date().toLocaleDateString("en-IN", {
       day: "2-digit",
@@ -48,8 +54,15 @@ export default function Home() {
     if (stored) {
       setSavedBooks(JSON.parse(stored));
     }
+
+    const storedHistory = localStorage.getItem("mega_bill_history");
+    if (storedHistory) {
+      setBillHistory(JSON.parse(storedHistory));
+    }
   }, []);
-    useEffect(() => {
+
+  // Load saved bill draft on page load
+  useEffect(() => {
     const draft = localStorage.getItem("mega_bill_draft");
     if (draft) {
       const data = JSON.parse(draft);
@@ -63,6 +76,7 @@ export default function Home() {
     }
   }, []);
 
+  // Auto-save bill draft whenever fields change
   useEffect(() => {
     localStorage.setItem(
       "mega_bill_draft",
@@ -77,7 +91,6 @@ export default function Home() {
       })
     );
   }, [customerName, customerAddress, customerPhone, invoiceNo, transport, vehicleNo, items]);
-
 
   // Save a book name to recommendations list
   const saveBookRecommendation = (name) => {
@@ -109,7 +122,6 @@ export default function Home() {
         if (item.id !== id) return item;
         const updatedItem = { ...item, [field]: value };
 
-        // Auto-apply 1st row's discount when Rate is entered on row 2+
         if (
           field === "rate" &&
           value !== "" &&
@@ -120,7 +132,6 @@ export default function Home() {
           updatedItem.discount = firstRowDiscount;
         }
 
-        // Auto-clear discount if Book Name, Qty, and Rate are all cleared
         if (
           updatedItem.bookName.trim() === "" &&
           updatedItem.qty === "" &&
@@ -172,7 +183,6 @@ export default function Home() {
       activeDropdownRow === currentItem.id &&
       matchingBooks.length > 0;
 
-    // 1. If Book Name dropdown is open, ArrowDown / ArrowUp / Enter navigate inside dropdown
     if (isDropdownOpen) {
       if (e.key === "ArrowDown") {
         e.preventDefault();
@@ -204,7 +214,6 @@ export default function Home() {
       }
     }
 
-    // 2. Normal 4-Direction Grid Navigation
     if (e.key === "ArrowRight") {
       const input = e.target;
       if (input.type === "number" || input.selectionStart === input.value.length) {
@@ -253,29 +262,7 @@ export default function Home() {
     }
   };
 
-  // // Reset / New Bill
-  // const resetBill = () => {
-  //   setCustomerName("");
-  //   setCustomerAddress("");
-  //   setCustomerPhone("");
-  //   setTransport("");
-  //   setVehicleNo("");
-  //   setItems(Array.from({ length: 21 }, (_, i) => createEmptyRow(Date.now() + i)));
-  // };
-
-    // Reset / New Bill
-  const resetBill = () => {
-    setCustomerName("");
-    setCustomerAddress("");
-    setCustomerPhone("");
-    setTransport("");
-    setVehicleNo("");
-    setItems(Array.from({ length: 21 }, (_, i) => createEmptyRow(Date.now() + i)));
-    localStorage.removeItem("mega_bill_draft");
-  };
-
-
-  // Calculate single row total: defaults Qty to 1 if Rate is entered without Qty
+  // Calculate single row total
   const getRowTotal = (qty, rate, discount) => {
     const r = parseFloat(rate) || 0;
     const q = qty === "" ? (r > 0 ? 1 : 0) : parseFloat(qty) || 0;
@@ -285,7 +272,7 @@ export default function Home() {
     return Math.max(0, gross - discountAmount);
   };
 
-  // Calculate Totals (also counts auto-1 qty when Rate is entered)
+  // Calculate Totals
   const totalQty = items.reduce((sum, item) => {
     const r = parseFloat(item.rate) || 0;
     const q = item.qty === "" ? (r > 0 ? 1 : 0) : parseFloat(item.qty) || 0;
@@ -297,207 +284,58 @@ export default function Home() {
     0
   );
 
+  // Record Bill Action into History (SAVED, SHARED, or CLEARED)
+  const recordBillHistory = (actionType) => {
+    const validItems = items.filter(
+      (item) => item.bookName.trim() !== "" || parseFloat(item.rate) > 0
+    );
+    if (validItems.length === 0 && !customerName.trim()) return;
+
+    const newEntry = {
+      id: Date.now(),
+      invoiceNo: invoiceNo || "N/A",
+      date: invoiceDate,
+      time: new Date().toLocaleTimeString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      customerName: customerName || "Customer",
+      customerAddress,
+      customerPhone,
+      transport,
+      vehicleNo,
+      totalQty,
+      grandTotal,
+      status: actionType,
+      items: items,
+    };
+
+    setBillHistory((prev) => {
+      const updated = [newEntry, ...prev];
+      localStorage.setItem("mega_bill_history", JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+    // Reset / New Bill
+  const resetBill = () => {
+    recordBillHistory("CLEARED");
+    setCustomerName("");
+    setCustomerAddress("");
+    setCustomerPhone("");
+    setTransport("");
+    setVehicleNo("");
+    setItems(Array.from({ length: 21 }, (_, i) => createEmptyRow(Date.now() + i)));
+    localStorage.removeItem("mega_bill_draft");
+  };
+
   // 1. Save as A4 PDF
   const handleSavePDF = () => {
+    recordBillHistory("SAVED");
     window.print();
   };
 
-
-  //   // 2. Direct WhatsApp Share (PDF on Mobile, Text fallback on Desktop)
-  // const handleWhatsAppShare = async () => {
-  //   const element = billRef.current;
-  //   if (!element) return;
-
-  //   try {
-  //     const html2pdf = (await import("html2pdf.js")).default;
-  //     const opt = {
-  //       margin: 5,
-  //       filename: `Invoice_${invoiceNo || "Bill"}.pdf`,
-  //       image: { type: "jpeg", quality: 0.98 },
-  //       html2canvas: { scale: 2 },
-  //       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-  //     };
-
-  //     const pdfBlob = await html2pdf().set(opt).from(element).output("blob");
-  //     const pdfFile = new File(
-  //       [pdfBlob],
-  //       `Invoice_${invoiceNo || "Bill"}.pdf`,
-  //       { type: "application/pdf" }
-  //     );
-
-  //     if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
-  //       await navigator.share({
-  //         files: [pdfFile],
-  //         title: `Invoice ${invoiceNo}`,
-  //         text: `Invoice from MEGA SERVICES`,
-  //       });
-  //       return;
-  //     }
-  //   } catch (error) {
-  //     console.error("PDF share failed:", error);
-  //   }
-
-  //   // 2. Direct WhatsApp Share (PDF on Mobile, Text fallback on Desktop)
-  // const handleWhatsAppShare = async () => {
-  //   const element = billRef.current;
-  //   if (!element) return;
-
-  //   try {
-  //     const html2pdf = (await import("html2pdf.js")).default;
-  //     const opt = {
-  //       margin: 5,
-  //       filename: `Invoice_${invoiceNo || "Bill"}.pdf`,
-  //       image: { type: "jpeg", quality: 0.98 },
-  //       html2canvas: { scale: 2 },
-  //       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-  //     };
-
-  //     const pdfBlob = await html2pdf().set(opt).from(element).output("blob");
-  //     const pdfFile = new File(
-  //       [pdfBlob],
-  //       `Invoice_${invoiceNo || "Bill"}.pdf`,
-  //       { type: "application/pdf" }
-  //     );
-
-  //     if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
-  //       await navigator.share({
-  //         files: [pdfFile],
-  //         title: `Invoice ${invoiceNo}`,
-  //         text: `Invoice from MEGA SERVICES`,
-  //       });
-  //       return;
-  //     }
-  //   } catch (error) {
-  //     console.error("PDF share failed:", error);
-  //   }
-
-  //       // Fallback (Desktop ke liye text share)
-  //   const itemLines = items
-  //     .filter((item) => item.bookName.trim() !== "" || parseFloat(item.rate) > 0)
-  //     .map((item, idx) => {
-  //       const effectiveQty = item.qty === "" ? 1 : item.qty;
-  //       return `${idx + 1}. ${item.bookName || "Book"} (${effectiveQty} x ₹${
-  //         item.rate || 0
-  //       }) = ₹${getRowTotal(item.qty, item.rate, item.discount).toFixed(2)}`;
-  //     })
-  //     .join("\n");
-
-  //   const message = `*MEGA SERVICES*\nInvoice No: ${invoiceNo}\nDate: ${invoiceDate}\nM/s: ${
-  //     customerName || "Customer"
-  //   }\n\n*Books:*\n${itemLines}\n\n*Grand Total: ₹${grandTotal.toFixed(2)}*`;
-
-        
-  //   // const whatsappUrl = `https://whatsapp.com{encodeURIComponent(message)}`;
-  //   // const whatsappUrl = `https://whatsapp.com{encodeURIComponent(message)}`;
-  //   //     const baseUrl = "https://whatsapp.com";
-  //   // const whatsappUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
-
-  //   // const baseUrl = "https://whatsapp.com";
-  //   // const whatsappUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
-
-  //       // ✅ YEH EXACT 2 LINES COPY-PASTE KAREIN:
-  //   // const baseUrl = "https://" + "https://whatsapp.com" + "/send";
-  //   // const whatsappUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
-
-  //       // ❌ PURANI GALAT LINE HATAYEIN, AUR SIRF YEH LIKHEIN:
-  //   const baseUrl = ["https://", "api.", "whatsapp.com", "/send"].join("");
-  //   const whatsappUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
-
-
-
-
-  //   window.open(whatsappUrl, "_blank");
-  // };
-
-
-
-
-
-  //   // 2. Direct WhatsApp PDF Share (Clean A4 PDF without CSS crash)
-  // const handleWhatsAppShare = async () => {
-  //   try {
-  //     const { jsPDF } = await import("jspdf");
-  //     const autoTable = (await import("jspdf-autotable")).default;
-
-  //     const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-
-  //     // Header
-  //     doc.setFontSize(18);
-  //     doc.setFont("helvetica", "bold");
-  //     doc.text("MEGA SERVICES", 105, 18, { align: "center" });
-
-  //     doc.setFontSize(10);
-  //     doc.setFont("helvetica", "normal");
-  //     doc.text("Leading in Monopoly Books", 105, 24, { align: "center" });
-  //     doc.text("Plot No. 76, Bharath Nagar, Neknampur, Manikonda, Hyderabad - 500 089", 105, 29, { align: "center" });
-  //     doc.text("E-mail: megaservices55@gmail.com | Cell: +91 90304 61568", 105, 34, { align: "center" });
-
-  //     // Customer & Invoice Details
-  //     doc.line(14, 38, 196, 38);
-  //     doc.setFontSize(10);
-  //     doc.text(`M/s: ${customerName || "Customer"}`, 14, 45);
-  //     doc.text(`Address: ${customerAddress || "-"}`, 14, 51);
-  //     doc.text(`Phone: ${customerPhone || "-"}`, 14, 57);
-
-  //     doc.text(`Invoice No: ${invoiceNo}`, 140, 45);
-  //     doc.text(`Date: ${invoiceDate}`, 140, 51);
-  //     doc.text(`Transport: ${transport || "-"}`, 140, 57);
-
-  //     // Table Rows
-  //     const tableRows = items
-  //       .filter((item) => item.bookName.trim() !== "" || parseFloat(item.rate) > 0)
-  //       .map((item, idx) => {
-  //         const effectiveQty = item.qty === "" ? 1 : item.qty;
-  //         const total = getRowTotal(item.qty, item.rate, item.discount).toFixed(2);
-  //         return [
-  //           idx + 1,
-  //           item.bookName || "Book",
-  //           effectiveQty,
-  //           item.rate || "0",
-  //           item.discount ? `${item.discount}%` : "0%",
-  //           total,
-  //         ];
-  //       });
-
-  //     autoTable(doc, {
-  //       startY: 63,
-  //       head: [["S.No.", "Description of Books", "Qty", "Rate", "Disc", "Total"]],
-  //       body: tableRows,
-  //       foot: [["", "TOTAL", totalQty, "", "NET AMOUNT", `Rs. ${grandTotal.toFixed(2)}`]],
-  //       theme: "grid",
-  //       styles: { fontSize: 9 },
-  //       headStyles: { fillColor: [15, 41, 92] },
-  //       // footStyles: { fillColor:, textColor: [255, 255, 255] },
-  //       footStyles: { fillColor: "#0f295c", textColor: "#ffffff" },
-
-  //     });
-
-  //     const pdfBlob = doc.output("blob");
-  //     const pdfFile = new File([pdfBlob], `Invoice_${invoiceNo || "Bill"}.pdf`, {
-  //       type: "application/pdf",
-  //     });
-
-  //     if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
-  //       await navigator.share({
-  //         files: [pdfFile],
-  //         title: `Invoice ${invoiceNo}`,
-  //         text: `Invoice from MEGA SERVICES`,
-  //       });
-  //       return;
-  //     } else {
-  //       doc.save(`Invoice_${invoiceNo || "Bill"}.pdf`);
-  //       alert("PDF downloaded! Desktop browser direct file share support nahi karta, ab WhatsApp mein file attach karein.");
-  //     }
-  //   } catch (error) {
-  //     console.error("PDF generation error:", error);
-  //     alert("Error: " + error.message);
-  //   }
-  // };
-
-
-
-
-    // 2. Direct WhatsApp Share (Exact Same A4 Bill Format as Save PDF)
+  // 2. Direct WhatsApp Share (Exact Same A4 Bill Format as Save PDF)
   const handleWhatsAppShare = async () => {
     const element = billRef.current;
     if (!element) return;
@@ -524,39 +362,18 @@ export default function Home() {
         orientation: "portrait",
       });
 
-  //     const pdfWidth = 210;
-  //     const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-  //     doc.addImage(imgData, "JPEG", 0, 0, pdfWidth, pdfHeight);
-
-  //     const pdfBlob = doc.output("blob");
-  //     const pdfFile = new File([pdfBlob], `Invoice_${invoiceNo || "Bill"}.pdf`, {
-  //       type: "application/pdf",
-  //     });
-
-  //     if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
-  //       await navigator.share({
-  //         files: [pdfFile],
-  //         title: `Invoice ${invoiceNo}`,
-  //         text: `Invoice from MEGA SERVICES`,
-  //       });
-  //       return;
-  //     } else {
-  //       doc.save(`Invoice_${invoiceNo || "Bill"}.pdf`);
-  //       alert("Exact A4 PDF download ho gayi hai! Desktop browser direct file share support nahi karta, ab WhatsApp mein attach karein.");
-  //     }
-  //   } catch (error) {
-  //     console.error("PDF share error:", error);
-  //     alert("Error: " + error.message);
-  //   }
-  // };
-        const pdfWidth = 210;
+      const pdfWidth = 210;
       const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
       doc.addImage(imgData, "JPEG", 0, 0, pdfWidth, pdfHeight);
 
+      recordBillHistory("SHARED");
+
       const pdfBlob = doc.output("blob");
-      const pdfFile = new File([pdfBlob], `${invoiceNo || "Bill"}_Mega_Services.pdf`, {
-        type: "application/pdf",
-      });
+      const pdfFile = new File(
+        [pdfBlob],
+        `${invoiceNo || "Bill"}_Mega_Services.pdf`,
+        { type: "application/pdf" }
+      );
 
       if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
         await navigator.share({
@@ -567,21 +384,15 @@ export default function Home() {
         return;
       } else {
         doc.save(`${invoiceNo || "Bill"}_Mega_Services.pdf`);
-        alert("Exact A4 PDF download ho gayi hai! Desktop browser direct file share support nahi karta, ab WhatsApp mein attach karein.");
+        alert(
+          "Exact A4 PDF download ho gayi hai! Desktop browser direct file share support nahi karta, ab WhatsApp mein attach karein."
+        );
       }
     } catch (error) {
       console.error("PDF share error:", error);
       alert("Error: " + error.message);
     }
   };
-
-
-
-
-
-
-   
-
 
   return (
     <main className="min-h-screen bg-gray-200 py-6 print:bg-white print:py-0">
@@ -622,11 +433,146 @@ export default function Home() {
           >
             WhatsApp Share
           </button>
+          <button
+            onClick={() => setShowHistory(!showHistory)}
+            className="rounded bg-purple-700 px-3.5 py-1.5 text-sm font-semibold text-white shadow hover:bg-purple-800"
+          >
+            History ({billHistory.length})
+          </button>
         </div>
       </div>
 
+      {/* Collapsible History Panel (Hidden when printing) */}
+      {showHistory && (
+        <div className="mx-auto mb-4 w-[210mm] rounded border-2 border-black bg-white p-4 shadow-lg print:hidden">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-lg font-bold text-[#0f295c]">
+              Bill History ({billHistory.length})
+            </h2>
+            <button
+              onClick={() => setShowHistory(false)}
+              className="rounded bg-gray-200 px-2.5 py-1 text-xs font-bold hover:bg-gray-300"
+            >
+              Close ✕
+            </button>
+          </div>
 
-  
+          {/* 4 Clickable Filter Cards */}
+          <div className="mb-3 grid grid-cols-4 gap-2 text-center text-xs">
+            <button
+              onClick={() => setHistoryFilter("ALL")}
+              className={`rounded border p-2 font-bold ${
+                historyFilter === "ALL"
+                  ? "border-black bg-gray-800 text-white"
+                  : "bg-gray-100 hover:bg-gray-200"
+              }`}
+            >
+              Total Created: {billHistory.length}
+            </button>
+            <button
+              onClick={() => setHistoryFilter("SHARED")}
+              className={`rounded border p-2 font-bold ${
+                historyFilter === "SHARED"
+                  ? "border-emerald-800 bg-emerald-600 text-white"
+                  : "bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
+              }`}
+            >
+              Shared: {billHistory.filter((b) => b.status === "SHARED").length}
+            </button>
+            <button
+              onClick={() => setHistoryFilter("SAVED")}
+              className={`rounded border p-2 font-bold ${
+                historyFilter === "SAVED"
+                  ? "border-blue-800 bg-blue-600 text-white"
+                  : "bg-blue-50 text-blue-900 hover:bg-blue-100"
+              }`}
+            >
+              Saved: {billHistory.filter((b) => b.status === "SAVED").length}
+            </button>
+            <button
+              onClick={() => setHistoryFilter("CLEARED")}
+              className={`rounded border p-2 font-bold ${
+                historyFilter === "CLEARED"
+                  ? "border-red-800 bg-red-600 text-white"
+                  : "bg-red-50 text-red-900 hover:bg-red-100"
+              }`}
+            >
+              Cleared: {billHistory.filter((b) => b.status === "CLEARED").length}
+            </button>
+          </div>
+
+          {/* Filtered History Table */}
+          <div className="max-h-64 overflow-y-auto border border-black">
+            <table className="w-full border-collapse text-xs">
+              <thead className="bg-gray-100 font-bold">
+                <tr className="border-b border-black">
+                  <th className="border-r border-black p-1.5">Inv No</th>
+                  <th className="border-r border-black p-1.5">Date &amp; Time</th>
+                  <th className="border-r border-black p-1.5 text-left">Customer</th>
+                  <th className="border-r border-black p-1.5 text-right">Amount (₹)</th>
+                  <th className="border-r border-black p-1.5">Status</th>
+                  <th className="p-1.5">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {billHistory.filter(
+                  (b) => historyFilter === "ALL" || b.status === historyFilter
+                ).length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="p-3 text-center text-gray-500">
+                      Is category mein abhi koi bill nahi hai.
+                    </td>
+                  </tr>
+                ) : (
+                  billHistory
+                    .filter(
+                      (b) => historyFilter === "ALL" || b.status === historyFilter
+                    )
+                    .map((entry) => (
+                      <tr
+                        key={entry.id}
+                        className="border-b border-gray-300 hover:bg-gray-50"
+                      >
+                        <td className="border-r border-black p-1.5 text-center font-bold">
+                          {entry.invoiceNo}
+                        </td>
+                        <td className="border-r border-black p-1.5 text-center">
+                          {entry.date} ({entry.time})
+                        </td>
+                        <td className="border-r border-black p-1.5">
+                          {entry.customerName}
+                        </td>
+                        <td className="border-r border-black p-1.5 text-right font-semibold">
+                          ₹{entry.grandTotal.toFixed(2)}
+                        </td>
+                        <td className="border-r border-black p-1.5 text-center font-bold">
+                          {entry.status}
+                        </td>
+                        <td className="p-1.5 text-center">
+                          <button
+                            onClick={() => {
+                              setCustomerName(entry.customerName);
+                              setCustomerAddress(entry.customerAddress || "");
+                              setCustomerPhone(entry.customerPhone || "");
+                              setInvoiceNo(entry.invoiceNo);
+                              setTransport(entry.transport || "");
+                              setVehicleNo(entry.vehicleNo || "");
+                              setItems(entry.items);
+                              setShowHistory(false);
+                            }}
+                            className="rounded bg-blue-600 px-2 py-0.5 text-white hover:bg-blue-700"
+                          >
+                            Load
+                          </button>
+                        </td>
+                                              </tr>
+                    ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Exact A4 Sheet Container with Outer Margin & Full-Width Inner Box */}
       <div
@@ -649,11 +595,10 @@ export default function Home() {
             <p className="mt-1.5 text-xs text-gray-900">
               Plot No. 76, Bharath Nagar, Neknampur, YSR Commeti Hall, Neknampur, Manikonda, K.V. Rangareddy, Telangana - 500 089.
             </p>
-                        <p className="mt-0.5 text-xs text-gray-900">
+            <p className="mt-0.5 text-xs text-gray-900">
               <span className="font-bold">E-mail: </span> megaservices55@gmail.com |{" "}
               <span className="font-bold">Cell: </span> +91 90304 61568
             </p>
-
           </header>
 
           {/* ROW 2: 2 Columns (Touching Left/Right Box Edges) */}
@@ -747,18 +692,6 @@ export default function Home() {
           {/* ROW 3: 6-Column Book Table (Flush with Left/Right Outer Border) */}
           <section className="flex-1">
             <table className="w-full border-collapse text-xs">
-
-              {/* <thead>
-                <tr className="border-b border-black bg-gray-100">
-                  <th className="w-11 border-r border-black py-1.5 text-center">S.No.</th>
-                  <th className="border-r border-black px-2 py-1.5 text-left">Description of Books</th>
-                  <th className="w-16 border-r border-black px-1.5 py-1.5 text-right">Qty</th>
-                  <th className="w-20 border-r border-black px-1.5 py-1.5 text-right">Rate (₹)</th>
-                  <th className="w-16 border-r border-black px-1.5 py-1.5 text-right">Discount</th>
-                  <th className="w-24 px-2 py-1.5 text-right">Total (₹)</th>
-                </tr>
-              </thead> */}
-
               <thead>
                 <tr className="border-b border-black bg-gray-100">
                   <th className="w-11 border-r border-black py-1.5 text-center">S.No.</th>
@@ -797,14 +730,6 @@ export default function Home() {
                             setActiveDropdownRow(item.id);
                             setHighlightedIndex(-1);
                           }}
-                          // onChange={(e) => {
-                          //   updateRow(item.id, "bookName", e.target.value);
-                          //   const val = e.target.value;
-                          //   const formatted = val.charAt(0).toUpperCase() + val.slice(1);
-                          //   setActiveDropdownRow(item.id);
-                          //   setHighlightedIndex(-1);
-                          // }}
-
                           onChange={(e) => {
                             const val = e.target.value;
                             const formatted = val.charAt(0).toUpperCase() + val.slice(1);
@@ -812,9 +737,6 @@ export default function Home() {
                             setActiveDropdownRow(item.id);
                             setHighlightedIndex(-1);
                           }}
-
-
-
                           onBlur={(e) => {
                             saveBookRecommendation(e.target.value);
                             setTimeout(() => {
@@ -825,7 +747,7 @@ export default function Home() {
                           onKeyDown={(e) =>
                             handleKeyDown(e, index, 0, matchingBooks)
                           }
-                          placeholder={index === 0 ? "Enter title" : "" }
+                          placeholder={index === 0 ? "Enter title" : ""}
                           autoComplete="off"
                           className="w-full focus:outline-none"
                         />
@@ -839,9 +761,9 @@ export default function Home() {
                                   onMouseDown={() => {
                                     updateRow(item.id, "bookName", book);
                                     setActiveDropdownRow(null);
-                                                                        setHighlightedIndex(-1);
+                                    setHighlightedIndex(-1);
                                   }}
-                                  className={`cursor-pointer border-b border-gray-100 px-2 py-1 text-left text-xs ${
+                                                                    className={`cursor-pointer border-b border-gray-100 px-2 py-1 text-left text-xs ${
                                     highlightedIndex === bIdx
                                       ? "bg-blue-600 text-white"
                                       : "hover:bg-blue-50"
@@ -929,7 +851,7 @@ export default function Home() {
             </table>
           </section>
 
-                    {/* ROW 4: Fixed Terms & Conditions (No Scroll) + Signatures & Stamp Space */}
+          {/* ROW 4: Fixed Terms & Conditions (No Scroll) + Signatures & Stamp Space */}
           <footer className="mt-auto grid grid-cols-12 items-stretch gap-4 border-t-0 border-black px-3 pt-3 pb-2.5 text-[11px]">
             {/* Left: Fixed Terms & Conditions */}
             <div className="col-span-6">
@@ -951,15 +873,13 @@ export default function Home() {
               </p>
             </div>
 
-            {/* Far-Right: For Mega Services (Exact aligned with 1st Term & Condition line) */}
-                        {/* Far-Right: For Mega Services (Thoda aur upar) */}
+            {/* Far-Right: For Mega Services */}
             <div className="col-span-3 flex flex-col justify-between text-center">
               <p className="mt-4 font-bold text-[#0f295c]">For Mega Services</p>
               <p className="border-t border-black pt-1 font-bold">
                 Authorised Signatory
               </p>
             </div>
-
           </footer>
 
         </div>
@@ -967,3 +887,4 @@ export default function Home() {
     </main>
   );
 }
+
