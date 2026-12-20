@@ -524,24 +524,49 @@ export default function Home() {
         orientation: "portrait",
       });
 
-      const pdfWidth = 210;
+  //     const pdfWidth = 210;
+  //     const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+  //     doc.addImage(imgData, "JPEG", 0, 0, pdfWidth, pdfHeight);
+
+  //     const pdfBlob = doc.output("blob");
+  //     const pdfFile = new File([pdfBlob], `Invoice_${invoiceNo || "Bill"}.pdf`, {
+  //       type: "application/pdf",
+  //     });
+
+  //     if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+  //       await navigator.share({
+  //         files: [pdfFile],
+  //         title: `Invoice ${invoiceNo}`,
+  //         text: `Invoice from MEGA SERVICES`,
+  //       });
+  //       return;
+  //     } else {
+  //       doc.save(`Invoice_${invoiceNo || "Bill"}.pdf`);
+  //       alert("Exact A4 PDF download ho gayi hai! Desktop browser direct file share support nahi karta, ab WhatsApp mein attach karein.");
+  //     }
+  //   } catch (error) {
+  //     console.error("PDF share error:", error);
+  //     alert("Error: " + error.message);
+  //   }
+  // };
+        const pdfWidth = 210;
       const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
       doc.addImage(imgData, "JPEG", 0, 0, pdfWidth, pdfHeight);
 
       const pdfBlob = doc.output("blob");
-      const pdfFile = new File([pdfBlob], `Invoice_${invoiceNo || "Bill"}.pdf`, {
+      const pdfFile = new File([pdfBlob], `${invoiceNo || "Bill"}_Mega_Services.pdf`, {
         type: "application/pdf",
       });
 
       if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
         await navigator.share({
           files: [pdfFile],
-          title: `Invoice ${invoiceNo}`,
+          title: `${invoiceNo} Mega Services`,
           text: `Invoice from MEGA SERVICES`,
         });
         return;
       } else {
-        doc.save(`Invoice_${invoiceNo || "Bill"}.pdf`);
+        doc.save(`${invoiceNo || "Bill"}_Mega_Services.pdf`);
         alert("Exact A4 PDF download ho gayi hai! Desktop browser direct file share support nahi karta, ab WhatsApp mein attach karein.");
       }
     } catch (error) {
@@ -549,6 +574,7 @@ export default function Home() {
       alert("Error: " + error.message);
     }
   };
+
 
 
 
@@ -903,8 +929,8 @@ export default function Home() {
             </table>
           </section>
 
-          {/* ROW 4: Fixed Terms & Conditions (No Scroll) + Signatures & Stamp Space */}
-          <footer className="mt-auto grid grid-cols-12 items-end gap-4 border-t-0 border-black px-3 pt-3 pb-2.5 text-[11px]">
+                    {/* ROW 4: Fixed Terms & Conditions (No Scroll) + Signatures & Stamp Space */}
+          <footer className="mt-auto grid grid-cols-12 items-stretch gap-4 border-t-0 border-black px-3 pt-3 pb-2.5 text-[11px]">
             {/* Left: Fixed Terms & Conditions */}
             <div className="col-span-6">
               <p className="mb-1 font-bold underline">Terms &amp; Conditions</p>
@@ -919,20 +945,21 @@ export default function Home() {
             </div>
 
             {/* Center-Right: Receiver Signature with Stamp */}
-            <div className="col-span-3 text-center">
-              <div className="h-16"></div>
+            <div className="col-span-3 flex flex-col justify-end text-center">
               <p className="border-t border-black pt-1 font-bold">
                 Receiver Signature with Stamp
               </p>
             </div>
 
-            {/* Far-Right: For Mega Services */}
-            <div className="col-span-3 text-center">
-              <p className="mb-12 font-bold text-[#0f295c]">For Mega Services</p>
+            {/* Far-Right: For Mega Services (Exact aligned with 1st Term & Condition line) */}
+                        {/* Far-Right: For Mega Services (Thoda aur upar) */}
+            <div className="col-span-3 flex flex-col justify-between text-center">
+              <p className="mt-4 font-bold text-[#0f295c]">For Mega Services</p>
               <p className="border-t border-black pt-1 font-bold">
                 Authorised Signatory
               </p>
             </div>
+
           </footer>
 
         </div>
