@@ -386,14 +386,8 @@ export default function Home() {
       customerName || "Customer"
     }\n\n*Books:*\n${itemLines}\n\n*Grand Total: ₹${grandTotal.toFixed(2)}*`;
 
-    const cleanPhone = customerPhone.replace(/\D/g, "");
-    const phonePrefix =
-      cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
-
-    const baseUrl = "https://api.whatsapp.com/send";
-    const whatsappUrl = phonePrefix
-      ? `${baseUrl}?phone=${phonePrefix}&text=${encodeURIComponent(message)}`
-      : `${baseUrl}?text=${encodeURIComponent(message)}`;
+        
+    const whatsappUrl = `https://whatsapp.com{encodeURIComponent(message)}`;
 
     window.open(whatsappUrl, "_blank");
   };
