@@ -337,27 +337,145 @@ export default function Home() {
   //     console.error("PDF share failed:", error);
   //   }
 
-    // 2. Direct WhatsApp Share (PDF on Mobile, Text fallback on Desktop)
+  //   // 2. Direct WhatsApp Share (PDF on Mobile, Text fallback on Desktop)
+  // const handleWhatsAppShare = async () => {
+  //   const element = billRef.current;
+  //   if (!element) return;
+
+  //   try {
+  //     const html2pdf = (await import("html2pdf.js")).default;
+  //     const opt = {
+  //       margin: 5,
+  //       filename: `Invoice_${invoiceNo || "Bill"}.pdf`,
+  //       image: { type: "jpeg", quality: 0.98 },
+  //       html2canvas: { scale: 2 },
+  //       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+  //     };
+
+  //     const pdfBlob = await html2pdf().set(opt).from(element).output("blob");
+  //     const pdfFile = new File(
+  //       [pdfBlob],
+  //       `Invoice_${invoiceNo || "Bill"}.pdf`,
+  //       { type: "application/pdf" }
+  //     );
+
+  //     if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+  //       await navigator.share({
+  //         files: [pdfFile],
+  //         title: `Invoice ${invoiceNo}`,
+  //         text: `Invoice from MEGA SERVICES`,
+  //       });
+  //       return;
+  //     }
+  //   } catch (error) {
+  //     console.error("PDF share failed:", error);
+  //   }
+
+  //       // Fallback (Desktop ke liye text share)
+  //   const itemLines = items
+  //     .filter((item) => item.bookName.trim() !== "" || parseFloat(item.rate) > 0)
+  //     .map((item, idx) => {
+  //       const effectiveQty = item.qty === "" ? 1 : item.qty;
+  //       return `${idx + 1}. ${item.bookName || "Book"} (${effectiveQty} x ₹${
+  //         item.rate || 0
+  //       }) = ₹${getRowTotal(item.qty, item.rate, item.discount).toFixed(2)}`;
+  //     })
+  //     .join("\n");
+
+  //   const message = `*MEGA SERVICES*\nInvoice No: ${invoiceNo}\nDate: ${invoiceDate}\nM/s: ${
+  //     customerName || "Customer"
+  //   }\n\n*Books:*\n${itemLines}\n\n*Grand Total: ₹${grandTotal.toFixed(2)}*`;
+
+        
+  //   // const whatsappUrl = `https://whatsapp.com{encodeURIComponent(message)}`;
+  //   // const whatsappUrl = `https://whatsapp.com{encodeURIComponent(message)}`;
+  //   //     const baseUrl = "https://whatsapp.com";
+  //   // const whatsappUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
+
+  //   // const baseUrl = "https://whatsapp.com";
+  //   // const whatsappUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
+
+  //       // ✅ YEH EXACT 2 LINES COPY-PASTE KAREIN:
+  //   // const baseUrl = "https://" + "https://whatsapp.com" + "/send";
+  //   // const whatsappUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
+
+  //       // ❌ PURANI GALAT LINE HATAYEIN, AUR SIRF YEH LIKHEIN:
+  //   const baseUrl = ["https://", "api.", "whatsapp.com", "/send"].join("");
+  //   const whatsappUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
+
+
+
+
+  //   window.open(whatsappUrl, "_blank");
+  // };
+
+
+
+
+
+    // 2. Direct WhatsApp PDF Share (Clean A4 PDF without CSS crash)
   const handleWhatsAppShare = async () => {
-    const element = billRef.current;
-    if (!element) return;
-
     try {
-      const html2pdf = (await import("html2pdf.js")).default;
-      const opt = {
-        margin: 5,
-        filename: `Invoice_${invoiceNo || "Bill"}.pdf`,
-        image: { type: "jpeg", quality: 0.98 },
-        html2canvas: { scale: 2 },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-      };
+      const { jsPDF } = await import("jspdf");
+      const autoTable = (await import("jspdf-autotable")).default;
 
-      const pdfBlob = await html2pdf().set(opt).from(element).output("blob");
-      const pdfFile = new File(
-        [pdfBlob],
-        `Invoice_${invoiceNo || "Bill"}.pdf`,
-        { type: "application/pdf" }
-      );
+      const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+
+      // Header
+      doc.setFontSize(18);
+      doc.setFont("helvetica", "bold");
+      doc.text("MEGA SERVICES", 105, 18, { align: "center" });
+
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      doc.text("Leading in Monopoly Books", 105, 24, { align: "center" });
+      doc.text("Plot No. 76, Bharath Nagar, Neknampur, Manikonda, Hyderabad - 500 089", 105, 29, { align: "center" });
+      doc.text("E-mail: megaservices55@gmail.com | Cell: +91 90304 61568", 105, 34, { align: "center" });
+
+      // Customer & Invoice Details
+      doc.line(14, 38, 196, 38);
+      doc.setFontSize(10);
+      doc.text(`M/s: ${customerName || "Customer"}`, 14, 45);
+      doc.text(`Address: ${customerAddress || "-"}`, 14, 51);
+      doc.text(`Phone: ${customerPhone || "-"}`, 14, 57);
+
+      doc.text(`Invoice No: ${invoiceNo}`, 140, 45);
+      doc.text(`Date: ${invoiceDate}`, 140, 51);
+      doc.text(`Transport: ${transport || "-"}`, 140, 57);
+
+      // Table Rows
+      const tableRows = items
+        .filter((item) => item.bookName.trim() !== "" || parseFloat(item.rate) > 0)
+        .map((item, idx) => {
+          const effectiveQty = item.qty === "" ? 1 : item.qty;
+          const total = getRowTotal(item.qty, item.rate, item.discount).toFixed(2);
+          return [
+            idx + 1,
+            item.bookName || "Book",
+            effectiveQty,
+            item.rate || "0",
+            item.discount ? `${item.discount}%` : "0%",
+            total,
+          ];
+        });
+
+      autoTable(doc, {
+        startY: 63,
+        head: [["S.No.", "Description of Books", "Qty", "Rate", "Disc", "Total"]],
+        body: tableRows,
+        foot: [["", "TOTAL", totalQty, "", "NET AMOUNT", `Rs. ${grandTotal.toFixed(2)}`]],
+        theme: "grid",
+        styles: { fontSize: 9 },
+        headStyles: { fillColor: [15, 41, 92] },
+        // footStyles: { fillColor:, textColor: [255, 255, 255] },
+        footStyles: { fillColor: "#0f295c", textColor: "#ffffff" },
+
+      });
+
+      const pdfBlob = doc.output("blob");
+      const pdfFile = new File([pdfBlob], `Invoice_${invoiceNo || "Bill"}.pdf`, {
+        type: "application/pdf",
+      });
 
       if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
         await navigator.share({
@@ -366,48 +484,16 @@ export default function Home() {
           text: `Invoice from MEGA SERVICES`,
         });
         return;
+      } else {
+        doc.save(`Invoice_${invoiceNo || "Bill"}.pdf`);
+        alert("PDF downloaded! Desktop browser direct file share support nahi karta, ab WhatsApp mein file attach karein.");
       }
     } catch (error) {
-      console.error("PDF share failed:", error);
+      console.error("PDF generation error:", error);
+      alert("Error: " + error.message);
     }
-
-        // Fallback (Desktop ke liye text share)
-    const itemLines = items
-      .filter((item) => item.bookName.trim() !== "" || parseFloat(item.rate) > 0)
-      .map((item, idx) => {
-        const effectiveQty = item.qty === "" ? 1 : item.qty;
-        return `${idx + 1}. ${item.bookName || "Book"} (${effectiveQty} x ₹${
-          item.rate || 0
-        }) = ₹${getRowTotal(item.qty, item.rate, item.discount).toFixed(2)}`;
-      })
-      .join("\n");
-
-    const message = `*MEGA SERVICES*\nInvoice No: ${invoiceNo}\nDate: ${invoiceDate}\nM/s: ${
-      customerName || "Customer"
-    }\n\n*Books:*\n${itemLines}\n\n*Grand Total: ₹${grandTotal.toFixed(2)}*`;
-
-        
-    // const whatsappUrl = `https://whatsapp.com{encodeURIComponent(message)}`;
-    // const whatsappUrl = `https://whatsapp.com{encodeURIComponent(message)}`;
-    //     const baseUrl = "https://whatsapp.com";
-    // const whatsappUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
-
-    // const baseUrl = "https://whatsapp.com";
-    // const whatsappUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
-
-        // ✅ YEH EXACT 2 LINES COPY-PASTE KAREIN:
-    // const baseUrl = "https://" + "https://whatsapp.com" + "/send";
-    // const whatsappUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
-
-        // ❌ PURANI GALAT LINE HATAYEIN, AUR SIRF YEH LIKHEIN:
-    const baseUrl = ["https://", "api.", "whatsapp.com", "/send"].join("");
-    const whatsappUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
-
-
-
-
-    window.open(whatsappUrl, "_blank");
   };
+
 
 
 
