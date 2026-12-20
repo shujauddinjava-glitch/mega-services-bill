@@ -392,8 +392,13 @@ export default function Home() {
     //     const baseUrl = "https://whatsapp.com";
     // const whatsappUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
 
-    const baseUrl = "https://whatsapp.com";
+    // const baseUrl = "https://whatsapp.com";
+    // const whatsappUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
+
+        // ✅ YEH EXACT 2 LINES COPY-PASTE KAREIN:
+    const baseUrl = "https://" + "https://whatsapp.com" + "/send";
     const whatsappUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
+
 
 
     window.open(whatsappUrl, "_blank");
