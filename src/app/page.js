@@ -413,64 +413,120 @@ export default function Home() {
 
 
 
-    // 2. Direct WhatsApp PDF Share (Clean A4 PDF without CSS crash)
+  //   // 2. Direct WhatsApp PDF Share (Clean A4 PDF without CSS crash)
+  // const handleWhatsAppShare = async () => {
+  //   try {
+  //     const { jsPDF } = await import("jspdf");
+  //     const autoTable = (await import("jspdf-autotable")).default;
+
+  //     const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+
+  //     // Header
+  //     doc.setFontSize(18);
+  //     doc.setFont("helvetica", "bold");
+  //     doc.text("MEGA SERVICES", 105, 18, { align: "center" });
+
+  //     doc.setFontSize(10);
+  //     doc.setFont("helvetica", "normal");
+  //     doc.text("Leading in Monopoly Books", 105, 24, { align: "center" });
+  //     doc.text("Plot No. 76, Bharath Nagar, Neknampur, Manikonda, Hyderabad - 500 089", 105, 29, { align: "center" });
+  //     doc.text("E-mail: megaservices55@gmail.com | Cell: +91 90304 61568", 105, 34, { align: "center" });
+
+  //     // Customer & Invoice Details
+  //     doc.line(14, 38, 196, 38);
+  //     doc.setFontSize(10);
+  //     doc.text(`M/s: ${customerName || "Customer"}`, 14, 45);
+  //     doc.text(`Address: ${customerAddress || "-"}`, 14, 51);
+  //     doc.text(`Phone: ${customerPhone || "-"}`, 14, 57);
+
+  //     doc.text(`Invoice No: ${invoiceNo}`, 140, 45);
+  //     doc.text(`Date: ${invoiceDate}`, 140, 51);
+  //     doc.text(`Transport: ${transport || "-"}`, 140, 57);
+
+  //     // Table Rows
+  //     const tableRows = items
+  //       .filter((item) => item.bookName.trim() !== "" || parseFloat(item.rate) > 0)
+  //       .map((item, idx) => {
+  //         const effectiveQty = item.qty === "" ? 1 : item.qty;
+  //         const total = getRowTotal(item.qty, item.rate, item.discount).toFixed(2);
+  //         return [
+  //           idx + 1,
+  //           item.bookName || "Book",
+  //           effectiveQty,
+  //           item.rate || "0",
+  //           item.discount ? `${item.discount}%` : "0%",
+  //           total,
+  //         ];
+  //       });
+
+  //     autoTable(doc, {
+  //       startY: 63,
+  //       head: [["S.No.", "Description of Books", "Qty", "Rate", "Disc", "Total"]],
+  //       body: tableRows,
+  //       foot: [["", "TOTAL", totalQty, "", "NET AMOUNT", `Rs. ${grandTotal.toFixed(2)}`]],
+  //       theme: "grid",
+  //       styles: { fontSize: 9 },
+  //       headStyles: { fillColor: [15, 41, 92] },
+  //       // footStyles: { fillColor:, textColor: [255, 255, 255] },
+  //       footStyles: { fillColor: "#0f295c", textColor: "#ffffff" },
+
+  //     });
+
+  //     const pdfBlob = doc.output("blob");
+  //     const pdfFile = new File([pdfBlob], `Invoice_${invoiceNo || "Bill"}.pdf`, {
+  //       type: "application/pdf",
+  //     });
+
+  //     if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+  //       await navigator.share({
+  //         files: [pdfFile],
+  //         title: `Invoice ${invoiceNo}`,
+  //         text: `Invoice from MEGA SERVICES`,
+  //       });
+  //       return;
+  //     } else {
+  //       doc.save(`Invoice_${invoiceNo || "Bill"}.pdf`);
+  //       alert("PDF downloaded! Desktop browser direct file share support nahi karta, ab WhatsApp mein file attach karein.");
+  //     }
+  //   } catch (error) {
+  //     console.error("PDF generation error:", error);
+  //     alert("Error: " + error.message);
+  //   }
+  // };
+
+
+
+
+    // 2. Direct WhatsApp Share (Exact Same A4 Bill Format as Save PDF)
   const handleWhatsAppShare = async () => {
+    const element = billRef.current;
+    if (!element) return;
+
     try {
+      const html2canvas = (await import("html2canvas-pro")).default;
       const { jsPDF } = await import("jspdf");
-      const autoTable = (await import("jspdf-autotable")).default;
 
-      const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-
-      // Header
-      doc.setFontSize(18);
-      doc.setFont("helvetica", "bold");
-      doc.text("MEGA SERVICES", 105, 18, { align: "center" });
-
-      doc.setFontSize(10);
-      doc.setFont("helvetica", "normal");
-      doc.text("Leading in Monopoly Books", 105, 24, { align: "center" });
-      doc.text("Plot No. 76, Bharath Nagar, Neknampur, Manikonda, Hyderabad - 500 089", 105, 29, { align: "center" });
-      doc.text("E-mail: megaservices55@gmail.com | Cell: +91 90304 61568", 105, 34, { align: "center" });
-
-      // Customer & Invoice Details
-      doc.line(14, 38, 196, 38);
-      doc.setFontSize(10);
-      doc.text(`M/s: ${customerName || "Customer"}`, 14, 45);
-      doc.text(`Address: ${customerAddress || "-"}`, 14, 51);
-      doc.text(`Phone: ${customerPhone || "-"}`, 14, 57);
-
-      doc.text(`Invoice No: ${invoiceNo}`, 140, 45);
-      doc.text(`Date: ${invoiceDate}`, 140, 51);
-      doc.text(`Transport: ${transport || "-"}`, 140, 57);
-
-      // Table Rows
-      const tableRows = items
-        .filter((item) => item.bookName.trim() !== "" || parseFloat(item.rate) > 0)
-        .map((item, idx) => {
-          const effectiveQty = item.qty === "" ? 1 : item.qty;
-          const total = getRowTotal(item.qty, item.rate, item.discount).toFixed(2);
-          return [
-            idx + 1,
-            item.bookName || "Book",
-            effectiveQty,
-            item.rate || "0",
-            item.discount ? `${item.discount}%` : "0%",
-            total,
-          ];
-        });
-
-      autoTable(doc, {
-        startY: 63,
-        head: [["S.No.", "Description of Books", "Qty", "Rate", "Disc", "Total"]],
-        body: tableRows,
-        foot: [["", "TOTAL", totalQty, "", "NET AMOUNT", `Rs. ${grandTotal.toFixed(2)}`]],
-        theme: "grid",
-        styles: { fontSize: 9 },
-        headStyles: { fillColor: [15, 41, 92] },
-        // footStyles: { fillColor:, textColor: [255, 255, 255] },
-        footStyles: { fillColor: "#0f295c", textColor: "#ffffff" },
-
+      const canvas = await html2canvas(element, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: "#ffffff",
+        onclone: (clonedDoc) => {
+          clonedDoc.querySelectorAll("input").forEach((inp) => {
+            inp.placeholder = "";
+          });
+        },
       });
+
+      const imgData = canvas.toDataURL("image/jpeg", 0.98);
+      const doc = new jsPDF({
+        unit: "mm",
+        format: "a4",
+        orientation: "portrait",
+      });
+
+      const pdfWidth = 210;
+      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+      doc.addImage(imgData, "JPEG", 0, 0, pdfWidth, pdfHeight);
 
       const pdfBlob = doc.output("blob");
       const pdfFile = new File([pdfBlob], `Invoice_${invoiceNo || "Bill"}.pdf`, {
@@ -486,13 +542,14 @@ export default function Home() {
         return;
       } else {
         doc.save(`Invoice_${invoiceNo || "Bill"}.pdf`);
-        alert("PDF downloaded! Desktop browser direct file share support nahi karta, ab WhatsApp mein file attach karein.");
+        alert("Exact A4 PDF download ho gayi hai! Desktop browser direct file share support nahi karta, ab WhatsApp mein attach karein.");
       }
     } catch (error) {
-      console.error("PDF generation error:", error);
+      console.error("PDF share error:", error);
       alert("Error: " + error.message);
     }
   };
+
 
 
 
