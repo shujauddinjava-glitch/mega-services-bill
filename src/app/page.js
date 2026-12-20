@@ -2,6 +2,9 @@
 
 import { useState, useEffect, useRef } from "react";
 
+export default function Home() {
+  const billRef = useRef(null);
+
 const createEmptyRow = (id) => ({
   id,
   bookName: "",
@@ -260,8 +263,42 @@ export default function Home() {
     window.print();
   };
 
-    // 2. Direct WhatsApp Share
-  const handleWhatsAppShare = () => {
+
+    // 2. Direct WhatsApp Share (PDF on Mobile, Text fallback on Desktop)
+  const handleWhatsAppShare = async () => {
+    const element = billRef.current;
+    if (!element) return;
+
+    try {
+      const html2pdf = (await import("html2pdf.js")).default;
+      const opt = {
+        margin: 5,
+        filename: `Invoice_${invoiceNo || "Bill"}.pdf`,
+        image: { type: "jpeg", quality: 0.98 },
+        html2canvas: { scale: 2 },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+      };
+
+      const pdfBlob = await html2pdf().set(opt).from(element).output("blob");
+      const pdfFile = new File(
+        [pdfBlob],
+        `Invoice_${invoiceNo || "Bill"}.pdf`,
+        { type: "application/pdf" }
+      );
+
+      if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+        await navigator.share({
+          files: [pdfFile],
+          title: `Invoice ${invoiceNo}`,
+          text: `Invoice from MEGA SERVICES`,
+        });
+        return;
+      }
+    } catch (error) {
+      console.error("PDF share failed:", error);
+    }
+
+    // Fallback (Desktop ke liye text share)
     const itemLines = items
       .filter((item) => item.bookName.trim() !== "" || parseFloat(item.rate) > 0)
       .map((item, idx) => {
@@ -288,7 +325,6 @@ export default function Home() {
     window.open(whatsappUrl, "_blank");
   };
 
-
   return (
     <main className="min-h-screen bg-gray-200 py-6 print:bg-white print:py-0">
       {/* Top Action Bar (Hidden when printing) */}
@@ -310,7 +346,7 @@ export default function Home() {
           <button
             onClick={resetBill}
             className="rounded bg-gray-600 px-3.5 py-1.5 text-sm font-semibold text-white shadow hover:bg-gray-700"
-                      >
+          >
             Clear / New Bill
           </button>
         </div>
@@ -331,8 +367,14 @@ export default function Home() {
         </div>
       </div>
 
+
+  
+
       {/* Exact A4 Sheet Container with Outer Margin & Full-Width Inner Box */}
-      <div className="mx-auto w-[210mm] min-h-[297mm] bg-white p-5 shadow-lg print:m-0 print:p-5 print:shadow-none">
+      <div
+        ref={billRef}
+        className="mx-auto w-[210mm] min-h-[297mm] bg-white p-5 shadow-lg print:m-0 print:p-5 print:shadow-none"
+      >
         <div className="flex min-h-[285mm] flex-col border-2 border-black">
           
           {/* ROW 1: Permanent MEGA SERVICES Header (Navy Blue Theme) */}
